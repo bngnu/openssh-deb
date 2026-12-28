@@ -152,7 +152,8 @@ jobs:
           grep -qx "resolute-$VERSION" tags
           while read -r t; do
             gh release download "$t" -R "$GITHUB_REPOSITORY" -D "debs/$t"
-            (cd "debs/$t" && sha256sum --strict -c SHA256SUMS)
+            # GitHub turns "~" into "." in asset names; the hashes must still match.
+            (cd "debs/$t" && sed 's/~/./g' SHA256SUMS | sha256sum --strict -c -)
           done < tags
           sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends apt-utils dpkg-dev gnupg
       - name: Build and sign the repository
