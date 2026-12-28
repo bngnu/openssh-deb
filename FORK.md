@@ -59,3 +59,15 @@ apply. If this pipeline stops for good, go back to Ubuntu's packages.
 
 GitHub disables schedules in public repositories after 60 days without activity. If that
 happens, run `gh workflow enable daily.yml -R bngnu/openssh-deb`.
+
+## Going back to Ubuntu's OpenSSH
+
+Tested from 10.6p2-2. Keep a second session open, and remove the repository first:
+
+```bash
+sudo rm /etc/apt/sources.list.d/openssh-deb.sources && sudo apt update
+V=$(apt-cache madison openssh-client | awk 'NR==1{print $3}')
+sudo apt install --allow-downgrades openssh-client=$V openssh-server=$V openssh-sftp-server=$V ssh- openssh-common-
+```
+
+On a machine without a server, leave out `openssh-server`, `openssh-sftp-server` and `ssh-`.
