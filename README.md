@@ -1,3 +1,5 @@
+> **This is a personal fork.** It builds only Ubuntu 26.04 packages and publishes them as a signed APT repository: see [FORK.md](FORK.md). The text below is from [boypt/openssh-deb](https://github.com/boypt/openssh-deb); its prebuilt releases and `lazy_install.sh` do not apply here.
+
 # OpenSSH Backport for Debian & Ubuntu
 
 **Stay on the latest OpenSSH without upgrading your entire distro.**

@@ -43,7 +43,7 @@ if dpkg --compare-versions $__libssl lt '3.0.0' || [[ -n ${FORCESSL+x} ]]; then
 	STATIC_OPENSSL=1
 fi
 
-BUILD_CODENAME=$(lsb_release -sc)
+BUILD_CODENAME=${BUILD_CODENAME:-$(lsb_release -sc)}
 
 SOURCES=(
 	"openssh_${OPENSSH_SIDPKG}.debian.tar.xz"
@@ -183,6 +183,37 @@ fi
 if dpkg --compare-versions $__initsystemhelpers_ver lt '1.66'; then
 	sed -i '/init-system-helpers/s|1.66|1.50|' debian/control
 fi
+
+## bngnu fork: Debian's sshd lacks Ubuntu's sshd-socket-generator, so under an
+## enabled ssh.socket it would ignore Port/ListenAddress and listen on *:22.
+## Refuse to replace Ubuntu's sshd until ssh.service is in use. Every package
+## carries the guard, so a refusal cannot leave a half-applied upgrade.
+cat > ../socket-guard <<'GUARD'
+
+# Not only "installed": dpkg marks it "unpacked" once one package has refused.
+case "$(dpkg-query -W -f '${db:Status-Status} ${Version}' openssh-server 2>/dev/null || true)" in
+not-installed*|config-files*) ;;
+*ubuntu*)
+	if [ -L /etc/systemd/system/sockets.target.wants/ssh.socket ] ||
+	   [ -L /etc/systemd/system/ssh.service.requires/ssh.socket ]; then
+		cat >&2 <<'MSG'
+OpenSSH upgrade refused: ssh.socket is enabled. This build has no
+sshd-socket-generator, so Port and ListenAddress in sshd_config would be
+ignored. Switch to the plain service first, then install again:
+  systemctl disable --now ssh.socket && systemctl enable --now ssh.service
+MSG
+		exit 1
+	fi
+esac
+GUARD
+for __p in openssh-common openssh-client openssh-server openssh-sftp-server ssh; do
+	__f=debian/$__p.preinst
+	[[ -f $__f ]] || printf '#!/bin/sh\nset -e\n\n#DEBHELPER#\n\nexit 0\n' > "$__f"
+	sed -i '0,/^set -e$/{/^set -e$/r ../socket-guard
+}' "$__f"
+	grep -q 'ssh.socket is enabled' "$__f"
+	sh -n "$__f"
+done
 
 ## Check build deps
 if ! dpkg-checkbuilddeps; then
